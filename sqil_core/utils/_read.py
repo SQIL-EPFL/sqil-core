@@ -124,6 +124,7 @@ def map_datadict(datadict: dict):
             elif role == "axis":
                 key_map["sweeps"].append(key)
                 sweeps.append(qu_datadict[key])
+            # TODO: add params? EVERYWHERE
 
         result[qu_id] = x_data, y_data, sweeps, key_map
 
@@ -162,6 +163,11 @@ def get_data_and_info(path=None, datadict=None):
             qu_datadict = datadict
 
         x_data, y_data, sweeps, datadict_map = mapped_data[qu_id]
+
+        # Cut data when multiple qubits are used
+        if len(sweeps) != y_data.ndim - 1:
+            x_data = x_data[0]
+            y_data = y_data[0]
 
         # Get metadata on x_data and y_data
         y_info = param_info_from_schema(
