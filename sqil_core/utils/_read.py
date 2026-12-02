@@ -61,7 +61,9 @@ def extract_h5_data(
         if get_metadata:
             metadata["schema"] = json.loads(data.attrs.get("__schema__", "null"))
             metadata["qu_ids"] = json.loads(data.attrs.get("__qu_ids__", "null"))
-            metadata["params"] = json.loads(data.attrs.get("__params__", "null"))
+            metadata["exp_params"] = json.loads(
+                data.attrs.get("__exp_params__", "null")
+            )
 
         # Extract only the requested keys
         if bool(keys) and (len(keys) > 0):
@@ -198,6 +200,16 @@ def is_multi_qubit_datadict(datadict):
     pattern = re.compile(r"^q\d+$|metadata")
     all_keys_match = all(pattern.match(key) for key in datadict)
     return all_keys_match
+
+
+def get_exp_param(datadict, key: str):
+    """Extract value and `ParamInfo` of an experimental parameter.
+    Works on datadicts processed by `multi_qubit_handler`."""
+    metadata = datadict.get("metadata", {})
+    schema = metadata.get("schema", {})
+    value = metadata.get("exp_params", {}).get(key)
+    info = param_info_from_schema(key, schema.get(key))
+    return value, info
 
 
 def read_json(path: str) -> dict:

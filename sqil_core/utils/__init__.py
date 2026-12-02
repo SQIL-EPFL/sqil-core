@@ -41,6 +41,7 @@ from ._plot import (
 from ._read import (
     extract_h5_data,
     get_data_and_info,
+    get_exp_param,
     get_measurement_id,
     is_multi_qubit_datadict,
     map_datadict,
@@ -99,6 +100,7 @@ __all__ = [
     "get_measurement_id",
     "get_data_and_info",
     "is_multi_qubit_datadict",
+    "get_exp_param",
     # Utils
     "make_iterable",
     "fill_gaps",

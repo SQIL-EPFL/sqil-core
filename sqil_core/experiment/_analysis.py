@@ -239,14 +239,15 @@ def multi_qubit_handler(single_qubit_handler):
         if is_multi_qubit:
             if qu_id is None:  # no qu_id is specified => process all qubits
                 db_schema = db_metadata.get("schema")
-                exp_params = db_metadata.get("params")
+                exp_params = db_metadata.get("exp_params", {})
                 for i, qid in enumerate(qu_ids):
                     fun_kwargs["qu_id"] = qid
+
                     fun_kwargs["datadict"] = {
                         **full_datadict[qid],
                         "metadata": {
                             "schema": db_schema,
-                            # "params": TODO: pass relevant params using the correct qubit id/idx
+                            "exp_params": exp_params.get("q0", None),
                         },
                     }
                     anal_res_qu = single_qubit_handler(*args, **fun_kwargs)

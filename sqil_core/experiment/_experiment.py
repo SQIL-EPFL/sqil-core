@@ -358,12 +358,20 @@ class ExperimentHandler(ABC):
                                 qubit_order[qu_id]
                             ]
                 # Add parameters that are not axis
-                non_axis_params = {}
+                non_axis_params = {qu_id: {} for qu_id in qu_ids}
                 for p_name, db_info in db_schema.items():
-                    if db_info.get("role") == "param":
+                    if db_info.get("role") == "exp-param":
                         p_idx = params_map.get(p_name)
-                        non_axis_params[p_name] = args[p_idx]
-                    datadict.add_meta("params", json.dumps(non_axis_params))
+                        p_val = args[p_idx]
+                        if isinstance(p_val, (np.ndarray, list, tuple)) and len(
+                            p_val
+                        ) == len(qu_ids):
+                            for i, qu_id in enumerate(qu_ids):
+                                non_axis_params[qu_id][p_name] = p_val[i]
+                        else:
+                            for qu_id in qu_ids:
+                                non_axis_params[qu_id][p_name] = p_val
+                    datadict.add_meta("exp_params", json.dumps(non_axis_params))
                 # Add sweeps to the data to save
                 if sweeps is not None:
                     for qu_id in qu_ids:
