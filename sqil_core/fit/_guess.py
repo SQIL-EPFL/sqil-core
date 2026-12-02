@@ -258,8 +258,8 @@ def many_decaying_oscillations_guess(x_data, y_data, n):
         A = peak_mags[i]
         tau = signal_duration / (2 + i)  # Increasing τ for later oscillations
         phi = 0.0  # Can be refined
-        T = peak_freqs[i]
-        guess.extend([A, tau, phi, T])
+        f = peak_freqs[i]
+        guess.extend([A, tau, phi, f])
 
     guess.append(offset)
     return guess

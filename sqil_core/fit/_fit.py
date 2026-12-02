@@ -617,7 +617,7 @@ def fit_many_decaying_oscillations(
     Fits a sum of `n` exponentially decaying oscillations to the given data.
 
     Each component of the model is of the form:
-        A_i * exp(-x / tau_i) * cos(2π * T_i * x + phi_i)
+        A_i * exp(-x / tau_i) * cos(2π * f_i * x + phi_i)
 
     Parameters
     ----------
@@ -649,7 +649,7 @@ def fit_many_decaying_oscillations(
     )
 
     metadata = {
-        "param_names": [f"{p}{i}" for i in range(n) for p in ("A", "tau", "phi", "T")]
+        "param_names": [f"{p}{i}" for i in range(n) for p in ("A", "tau", "phi", "f")]
         + ["y0"],
         "predict": lambda x: _models.many_decaying_oscillations(x, *res[0]),
         "model_name": f"many_decaying_oscillations({n})",
