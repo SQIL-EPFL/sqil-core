@@ -219,7 +219,13 @@ class ExperimentHandler(ABC):
                     del instrument
 
     def run_with_plottr(
-        self, *args, qu_ids=None, pulse_sheet=False, live_plot=False, **kwargs
+        self,
+        *args,
+        qu_ids=None,
+        pulse_sheet=False,
+        sweep_mode="diag",
+        live_plot=False,
+        **kwargs,
     ):
         # Sanitize inputs
         if qu_ids is None:
@@ -230,6 +236,7 @@ class ExperimentHandler(ABC):
             "qu_ids": qu_ids,
             "pulse_sheet": pulse_sheet,
             "live_plot": live_plot,
+            "sweep_mode": sweep_mode,
         }
         self._run_args = (args, run_kwargs)
 
@@ -246,7 +253,7 @@ class ExperimentHandler(ABC):
         sweep_keys, sweep_grid, sweep_len, sweep_schema = [], {}, 0, {}
         if sweeps is not None:
             sweep_keys, sweep_grid, sweep_len, sweep_schema = parse_sweeps(
-                sweeps, qu_ids
+                sweeps, qu_ids, sweep_mode=sweep_mode
             )
             # Update experiment name
             self.exp_name = "_vs_".join([self.exp_name] + sweep_keys)
@@ -561,10 +568,13 @@ class ExperimentHandler(ABC):
         return self._run_args
 
 
-def parse_sweeps(sweeps, qu_ids):
+def parse_sweeps(sweeps, qu_ids, sweep_mode="diag"):
     sweep_keys = []
     sweep_grid = {}
     sweep_schema = {}
+
+    if not sweep_mode in ["diag", "grid"]:
+        raise ValueError("`sweep_mode` must be either 'diag' or 'grid'")
 
     # Name of the parameters to sweep
     sweep_keys = list(sweeps.keys())
@@ -594,10 +604,16 @@ def parse_sweeps(sweeps, qu_ids):
         else:
             sweep_map[key] = {qu_id: value for qu_id in qu_ids}
 
-    # Create a mesh grid of all the sweep parameters
-    for qu_id in qu_ids:
-        values = [s[qu_id] for s in sweep_map.values()]
-        sweep_grid[qu_id] = list(itertools.product(*values))
+    # grid: make a mesh grid of all the sweep parameters
+    # diag: only take the diagonal of the meshgrid
+    if sweep_mode == "diag":
+        for qu_id in qu_ids:
+            values = [s[qu_id] for s in sweep_map.values()]
+            sweep_grid[qu_id] = list(zip(*values))
+    elif sweep_mode == "grid":
+        for qu_id in qu_ids:
+            values = [s[qu_id] for s in sweep_map.values()]
+            sweep_grid[qu_id] = list(itertools.product(*values))
 
     # Get the length of the sweep by checking the first qubit,
     # since all sweeps must have the same length
