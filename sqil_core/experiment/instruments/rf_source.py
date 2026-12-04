@@ -135,6 +135,68 @@ class SqilSignalCoreSC5511A(RfSource):
         self.device.do_set_output_status(0)
 
 
+class SqilVNAasRFsource(RfSource):
+    """
+    Frequency:
+        [1 MHz, 20 GHz], resolution 0.001 Hz
+    Power:
+        [-120 dB, 25 dBm], resolution 0.01 dB
+    """
+
+    def _default_connect(self, *args, **kwargs):
+        logger.debug(f"Connecting to {self.name} ({self.model})")
+        return find_or_create_instrument(
+            RohdeSchwarzZNBBase,
+            self.name,
+            self.address,
+            init_s_params=False,
+            reset_channels=False,
+        )
+
+    def _default_disconnect(self, *args, **kwargs):
+        logger.debug(f"Disconnecting from {self.name} ({self.model})")
+        self.device.close()
+
+    def _default_setup(self, *args, **kwargs):
+        logger.debug(f"Setting up {self.name}")
+        self.turn_off()
+        logger.debug(" -> Turned off")
+        self.set_power(-60)
+        logger.debug(" -> Power = -60 dBm")
+
+    def _set_port1_single_point_frequency(self, freq, channel=1) -> None:
+        """Fixed-frequency, single-point sweep on `channel`, with port 1 at exactly level_dbm."""
+        self.device.write(f"SENS{channel}:SWE:TYPE CW")  # fixed-frequency (CW) sweep
+        self.device.write(f"SENS{channel}:FREQ:CW {freq:.0f}")
+        self.device.write(
+            f"SENS{channel}:SWE:POIN 1"
+        )  # one measurement point                                 # wait until the settings are applied
+        return float(self.device.ask(f"SENS{channel}:FREQ:CW?"))
+
+    def set_frequency(self, value) -> None:
+        # self.device.frequency(value) ... #used for VNA in S21 measurements
+        self._set_port1_single_point_frequency(
+            value
+        )  # assume correct port setting is active
+
+    def _set_port1_power(self, level_dbm, channel=1):
+        """Set port 1 to exactly level_dbm (ONLY mode). Other ports keep the channel power."""
+        self.device.write(f"SOUR{channel}:POW1:OFFS {level_dbm:.2f}, ONLY")
+        return float(self.device.ask(f"SOUR{channel}:POW1:OFFS?").split(",")[0])
+
+    def set_power(self, value) -> None:
+        # self.device.source.power(value)
+        # self.device.channels.power(value)
+
+        self._set_port1_power(value)
+
+    def turn_on(self) -> None:
+        self.device.rf_on()
+
+    def turn_off(self) -> None:
+        self.device.rf_off()
+
+
 def rf_source_factory(id, config) -> RfSource:
     device_class = None
     model = config.get("model", "")
@@ -142,6 +204,8 @@ def rf_source_factory(id, config) -> RfSource:
         device_class = SqilRohdeSchwarzSGS100A
     elif model == "SignalCoreSC5511A":
         device_class = SqilSignalCoreSC5511A
+    elif model == "VNAasRFsource":
+        device_class = SqilVNAasRFsource
     else:
         raise ValueError(f"Unsupported model: {model}")
 
