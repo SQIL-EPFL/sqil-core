@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from time import sleep
 
 from qcodes.instrument import find_or_create_instrument
 from qcodes.instrument_drivers.rohde_schwarz import RohdeSchwarzSGS100A
@@ -6,6 +7,7 @@ from qcodes.instrument_drivers.rohde_schwarz import RohdeSchwarzSGS100A
 from sqil_core.config_log import logger
 from sqil_core.experiment.instruments import Instrument
 
+from .drivers.RohdeSchwarzZNB import RohdeSchwarzZNBBase, ZNBChannel
 from .drivers.SignalCore_SC5511A import SignalCore_SC5511A
 
 
@@ -107,7 +109,21 @@ class SqilSignalCoreSC5511A(RfSource):
         logger.debug(" -> Updated GUI")
 
     def set_frequency(self, value) -> None:
-        self.device.do_set_frequency(value)
+        # catch exception from rare USB serial bus misreads
+        for attempt in range(5):
+            try:
+                self.device.do_set_frequency(value)
+                return True
+            except:
+                if attempt == 5:
+                    logger.debug(
+                        f"{self.name} ({self.model}): failed to set frequency after five attempts."
+                    )
+                    return False
+                sleep(0.05)
+                logger.debug(
+                    f"{self.name} ({self.model}): set_frequency() failed (attempt {attempt+1}). retrying..."
+                )
 
     def set_power(self, value) -> None:
         self.device.power(value)
