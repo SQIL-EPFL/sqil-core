@@ -270,6 +270,17 @@ class SignalCore_SC5511A(Instrument):
     def close(self):
         self.set_open(0)
 
+    def get_pll_status(self):
+        print("sum_pll_ld:", int(self._pll_status.sum_pll_ld))
+        print("crs_pll_ld:", int(self._pll_status.crs_pll_ld))
+        print("fine_pll_ld:", int(self._pll_status.fine_pll_ld))
+        print("crs_ref_pll_ld:", int(self._pll_status.crs_ref_pll_ld))
+        print("crs_aux_pll_ld:", int(self._pll_status.crs_aux_pll_ld))
+        print("ref_100_pll_ld:", int(self._pll_status.ref_100_pll_ld))
+        print("ref_10_pll_ld:", int(self._pll_status.ref_10_pll_ld))
+        print("rf2_pll_ld:", int(self._pll_status.rf2_pll_ld))
+        return self._pll_status
+
     def get_device_status(self):
         self._handle = ctypes.c_void_p(
             self._dll.sc5511a_open_device(self._serial_number)
