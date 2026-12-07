@@ -352,20 +352,23 @@ class SignalCore_SC5511A(Instrument):
         self._dll.sc5511a_close_device(self._handle)
         return frequency
 
-    def do_set_reference_source(self, lock_to_external):
-        # logging.info(__name__ + " : Setting reference source to %s" % lock_to_external)
-        ref_out_freq = self.do_get_ref_out_freq()
-        ref_out_sel = ctypes.c_ubyte(0 if ref_out_freq == 10 else 1)
-        lock = ctypes.c_ubyte(lock_to_external)
+    def do_set_reference_source(
+        self, lock_to_external, ext_ref_100MHz=False, direct_clk=False
+    ):
+        ref_out_sel = 0 if self.do_get_ref_out_freq() == 10 else 1
         self._handle = ctypes.c_void_p(
             self._dll.sc5511a_open_device(self._serial_number)
         )
-        # source = self._dll.sc5511a_set_clock_reference(self._handle, ref_out_sel, lock) #does not work for firmware > 3.6
-        source = self._dll.sc5511a_set_clock_reference(
-            self._handle, ref_out_sel, ref_out_sel, lock, lock
+        # ORDER MUST MATCH sc5511a.h -- verify!
+        err = self._dll.sc5511a_set_clock_reference(
+            self._handle,
+            ctypes.c_ubyte(1 if ext_ref_100MHz else 0),  # ext_ref_freq
+            ctypes.c_ubyte(ref_out_sel),  # ref_out_select
+            ctypes.c_ubyte(int(lock_to_external)),  # ext_ref_lock_enable
+            ctypes.c_ubyte(1 if direct_clk else 0),  # ext_direct_clk  -> keep 0!
         )
         self._dll.sc5511a_close_device(self._handle)
-        return source
+        return err
 
     def do_set_standby(self, enable=False):
         self._handle = ctypes.c_void_p(
@@ -389,22 +392,6 @@ class SignalCore_SC5511A(Instrument):
         )
         self._dll.sc5511a_close_device(self._handle)
         return enabled
-
-    def do_set_ref_out_freq(self, freq):
-        # logging.info(__name__ + " : Setting reference out freq to %s" % freq)
-        if freq == 10:
-            ref_out_sel = 0
-        elif freq == 100:
-            ref_out_sel = 1
-
-        ref_out_sel = ctypes.c_ubyte(ref_out_sel)
-        lock = ctypes.c_ubyte(self.do_get_reference_source())
-        self._handle = ctypes.c_void_p(
-            self._dll.sc5511a_open_device(self._serial_number)
-        )
-        source = self._dll.sc5511a_set_clock_reference(self._handle, ref_out_sel, lock)
-        self._dll.sc5511a_close_device(self._handle)
-        return source
 
     def do_get_ref_out_freq(self):
         # logging.info(__name__ + " : Getting reference source")
