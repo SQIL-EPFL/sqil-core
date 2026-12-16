@@ -247,7 +247,7 @@ def multi_qubit_handler(single_qubit_handler):
                         **full_datadict[qid],
                         "metadata": {
                             "schema": db_schema,
-                            "exp_params": exp_params.get("q0", None),
+                            "exp_params": exp_params.get(qid, None),
                         },
                     }
                     anal_res_qu = single_qubit_handler(*args, **fun_kwargs)
