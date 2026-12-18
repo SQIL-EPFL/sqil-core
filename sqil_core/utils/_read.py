@@ -152,6 +152,7 @@ def get_data_and_info(path=None, datadict=None):
     mapped_data = map_datadict(datadict)
 
     # Handle data with only one unspecified qubit
+    # This is the case when using `multi_qubit_handler`
     if qu_ids is None:
         qu_ids = [None]
         dic = {None: mapped_data}
@@ -167,7 +168,14 @@ def get_data_and_info(path=None, datadict=None):
         x_data, y_data, sweeps, datadict_map = mapped_data[qu_id]
 
         # Cut data when multiple qubits are used
-        if len(sweeps) != y_data.ndim - 1:
+        # Needs to distinguish when the extra dimensions in y_data come
+        # from a n-dim sweep
+        # TODO: check it works with multiple qubits
+        has_diag_sweeps = len(sweeps) > 0 and isinstance(sweeps[0], (list, np.ndarray))
+        sweep_dim = 0 if len(sweeps) == 0 else 1
+        if has_diag_sweeps:
+            sweep_dim = len(sweeps)
+        if (not has_diag_sweeps) and (len(sweeps) != y_data.ndim - 1):
             x_data = x_data[0]
             y_data = y_data[0]
 
