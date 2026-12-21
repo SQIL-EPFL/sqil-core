@@ -163,7 +163,7 @@ PARAM_METADATA = {
         "unit": "",
         "scale": 1,
     },
-    "aux_frequency": {
+    "aux_drive_frequency": {
         "name": "Aux frequency",
         "symbol": "f_{AUX}",
         "unit": "Hz",
