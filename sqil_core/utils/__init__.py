@@ -58,6 +58,7 @@ __all__ = [
     "remove_offset",
     "estimate_linear_background",
     "remove_linear_background",
+    "divide_out_linear_phase_background",
     "linear_interpolation",
     "line_between_2_points",
     "soft_normalize",
