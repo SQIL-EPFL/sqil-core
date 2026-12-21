@@ -1,7 +1,5 @@
 import re
 
-import numpy as np
-
 _EXP_UNIT_MAP = {
     -18: "a",
     -15: "p",

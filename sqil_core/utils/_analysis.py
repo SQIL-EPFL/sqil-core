@@ -120,6 +120,77 @@ def remove_linear_background(
     return data - (X @ coefficients.T).T
 
 
+def divide_out_linear_phase_background(
+    x: np.ndarray,
+    data: np.ndarray,
+    points_cut: float = 0.1,
+    fit_both_ends: bool = True,
+) -> np.ndarray:
+    """Remove a linear phase background from complex IQ data.
+
+    The phase is unwrapped and a line (offset + slope) is fitted with
+    `estimate_linear_background`. With `fit_both_ends`, the first and last
+    `points_cut` fraction of points are fitted together, after removing any
+    2*pi step the resonance adds between the two edges. The fitted phase is
+    removed; the magnitude is unchanged.
+
+    Parameters
+    ----------
+    x : np.ndarray
+        Sweep axis, 1D (N,) or 2D (M, N); for 2D, row 0 is used.
+    data : np.ndarray
+        Complex IQ data, (N,) or (M, N) with the sweep along the last axis.
+    points_cut : float
+        Fraction of points used at each edge for the fit.
+    fit_both_ends : bool
+        Fit front and back edges together (better slope estimate).
+
+    Returns
+    -------
+    np.ndarray
+        Data with the linear phase background removed, same shape as `data`.
+    """
+    data = np.asarray(data)
+    x = np.asarray(x)
+    is1D = data.ndim == 1
+    x_vec = x if x.ndim == 1 else x[0, :]
+    n = data.shape[-1]
+
+    phase = np.unwrap(np.angle(data), axis=-1)
+    X = np.column_stack([np.ones_like(x_vec), x_vec])  # (N, 2): [1, x]
+
+    def fit(x_sel, ph_sel, pc):
+        # Library needs 2D x for 2D data; return shape (M, 2) always
+        if not is1D:
+            x_sel = np.broadcast_to(x_sel, ph_sel.shape)
+        return np.atleast_2d(estimate_linear_background(x_sel, ph_sel, pc))
+
+    # 1) Fit on the front edge only (original library behaviour)
+    coeffs = fit(x_vec, phase, points_cut)
+
+    if fit_both_ends:
+        cut = max(int(n * points_cut), 2)
+        back = np.arange(n - cut, n)
+        ph = np.atleast_2d(phase).copy()
+
+        # 2) Remove whole 2*pi steps between front and back edge
+        predicted = coeffs @ X[back].T
+        k = np.round(np.mean(ph[:, back] - predicted, axis=1) / (2 * np.pi))
+        ph[:, back] -= 2 * np.pi * k[:, None]
+
+        # 3) Fit both edges together (points_cut=1.0 -> use all given points)
+        idx = np.r_[0:cut, back]
+        ph_edges = ph[:, idx]
+        coeffs = fit(x_vec[idx], ph_edges[0] if is1D else ph_edges, 1.0)
+
+    phase_bg = coeffs @ X.T  # (M, N)
+    if is1D:
+        phase_bg = phase_bg[0]
+
+    # Remove only the phase; magnitude is preserved
+    return data * np.exp(-1j * phase_bg)
+
+
 def linear_interpolation(
     x: float | np.ndarray, x1: float, y1: float, x2: float, y2: float
 ) -> float | np.ndarray:

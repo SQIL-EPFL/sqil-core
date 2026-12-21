@@ -7,7 +7,7 @@ from qcodes.instrument_drivers.rohde_schwarz import RohdeSchwarzSGS100A
 from sqil_core.config_log import logger
 from sqil_core.experiment.instruments import Instrument
 
-from .drivers.RohdeSchwarzZNB import RohdeSchwarzZNBBase, ZNBChannel
+from .drivers.RohdeSchwarzZNB import RohdeSchwarzZNBBase
 from .drivers.SignalCore_SC5511A import SignalCore_SC5511A
 
 

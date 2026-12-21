@@ -4,15 +4,17 @@ from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 import numpy as np
+import plotly.express as px
 from matplotlib.gridspec import GridSpec
 from matplotlib.patches import Ellipse
+from plotly.subplots import make_subplots
 from scipy.stats import chi2
 
 from sqil_core.fit import transform_data
 
 from ._analysis import (
     amplitude_to_power_dBm,
-    remove_linear_background,
+    divide_out_linear_phase_background,
     remove_offset,
     soft_normalize,
 )
@@ -252,6 +254,132 @@ def make_plot_frame(plot_type="IQ"):
     return fig, axs
 
 
+# def plot_mag_phase(path=None, datadict=None, raw=False, transpose=False, plot=None):
+#     """
+#     Plot the magnitude and phase of complex measurement data from an db path or
+#     in-memorydictionary.
+
+#     This function generates either a 1D or 2D plot of the magnitude and phase of complex
+#     data, depending on the presence of sweep parameters. It supports normalization and
+#     background subtraction.
+
+#     Parameters
+#     ----------
+#     path : str or None, optional
+#         Path to the folder containing measurement data. Required if `datadict` is not
+#         provided.
+#     datadict : dict or None, optional
+#         Pre-loaded data dictionary with schema, typically extracted using
+#         `extract_h5_data`.
+#         Required if `path` is not provided.
+#     raw : bool, default False
+#         If True, skip normalization and background subtraction for 2D plots. Useful for
+#         viewing raw data.
+#     transpose: bool, default False
+#         Transposes the plot, swapping x and y axis.
+
+#     Returns
+#     -------
+#     fig : matplotlib.figure.Figure
+#         The matplotlib Figure object containing the plot.
+#     axs : matplotlib.axes.Axes or ndarray of Axes
+#         The Axes object(s) used for the subplot(s).
+
+#     Raises
+#     ------
+#     Exception
+#         If neither `path` nor `datadict` is provided.
+
+#     Notes
+#     -----
+#     - Axes and units are automatically inferred from the schema in the dataset.
+#     """
+
+#     all_data, all_info, _ = get_data_and_info(path=path, datadict=datadict)
+#     x_data, y_data, sweeps = all_data
+#     x_info, y_info, sweep_info = all_info
+
+#     # Rescale data
+#     x_data_scaled = x_data * x_info.scale
+#     y_data_scaled = y_data * y_info.scale
+#     y_unit = f" [{y_info.rescaled_unit}]" if y_info.unit else ""
+
+#     set_plot_style(plt)
+
+#     if len(sweeps) == 0:  # 1D plot
+#         if plot is None:
+#             fig, axs = plt.subplots(2, 1, figsize=(20, 12), sharex=True)
+#         else:
+#             fig, axs = plot
+
+#         axs[0].plot(x_data_scaled, np.abs(y_data_scaled), "o")
+#         axs[0].set_ylabel("Magnitude" + y_unit)
+#         axs[0].tick_params(labelbottom=True)
+#         axs[0].xaxis.set_tick_params(
+#             which="both", labelbottom=True
+#         )  # Redundant for safety
+
+#         axs[1].plot(x_data_scaled, np.unwrap(np.angle(y_data_scaled)), "o")
+#         axs[1].set_xlabel(x_info.name_and_unit)
+#         axs[1].set_ylabel("Phase [rad]")
+#     else:  # 2D plot
+#         if plot is not None:
+#             fig, axs = plot
+#         elif not transpose:
+#             fig, axs = plt.subplots(1, 2, figsize=(24, 12), sharex=True, sharey=True)
+#         else:
+#             fig, axs = plt.subplots(2, 1, figsize=(20, 16), sharex=True, sharey=True)
+
+#         # Process mag and phase
+#         mag, phase = np.abs(y_data), np.unwrap(np.angle(y_data))
+#         if not raw:
+#             mag = soft_normalize(remove_offset(mag))
+#             flat_phase = remove_linear_background(x_data, phase, points_cut=1)
+#             phase = soft_normalize(flat_phase)
+#         # Load sweep parameter
+#         sweep0_info = sweep_info[0]
+#         sweep0_scaled = sweeps[0] * sweep0_info.scale
+
+#         if transpose:
+#             x_data_scaled = x_data_scaled[0, :]
+#             x_data_scaled, sweep0_scaled = sweep0_scaled, x_data_scaled
+#             mag, phase = mag.T, phase.T
+#             x_info, sweep0_info = sweep0_info, x_info
+
+#         c0 = axs[0].pcolormesh(
+#             x_data_scaled, sweep0_scaled, mag, shading="auto", cmap="PuBu"
+#         )
+#         if raw:
+#             fig.colorbar(c0, ax=axs[0])
+#             axs[0].set_title("Magnitude" + y_unit)
+#         else:
+#             axs[0].set_title("Magnitude (normalized)")
+#         if not transpose:
+#             axs[0].set_xlabel(x_info.name_and_unit)
+#         axs[0].set_ylabel(sweep0_info.name_and_unit)
+#         if transpose:
+#             axs[0].tick_params(labelbottom=True)
+
+#         c1 = axs[1].pcolormesh(
+#             x_data_scaled, sweep0_scaled, phase, shading="auto", cmap="PuBu"
+#         )
+#         if raw:
+#             fig.colorbar(c1, ax=axs[1])
+#             axs[1].set_title("Phase [rad]")
+#         else:
+#             axs[1].set_title("Phase (normalized)")
+#         axs[1].set_xlabel(x_info.name_and_unit)
+#         if transpose:
+#             axs[1].set_ylabel(sweep0_info.name_and_unit)
+#         axs[1].tick_params(labelleft=True)
+#         axs[1].xaxis.set_tick_params(
+#             which="both", labelleft=True
+#         )  # Redundant for safety
+
+#     fig.tight_layout()
+#     return fig, axs
+
+
 def plot_mag_phase(path=None, datadict=None, raw=False, transpose=False, plot=None):
     """
     Plot the magnitude and phase of complex measurement data from an db path or
@@ -310,16 +438,26 @@ def plot_mag_phase(path=None, datadict=None, raw=False, transpose=False, plot=No
         else:
             fig, axs = plot
 
-        axs[0].plot(x_data_scaled, np.abs(y_data_scaled), "o")
+        # process mag and phase
+        if not raw:
+            y_data_corrected = divide_out_linear_phase_background(
+                x_data_scaled, y_data_scaled, points_cut=0.1
+            )
+            mag, phase = np.abs(y_data_corrected), np.unwrap(np.angle(y_data_corrected))
+        else:
+            mag, phase = np.abs(y_data), np.unwrap(np.angle(y_data))
+
+        axs[0].plot(x_data_scaled, mag, "o")
         axs[0].set_ylabel("Magnitude" + y_unit)
         axs[0].tick_params(labelbottom=True)
         axs[0].xaxis.set_tick_params(
             which="both", labelbottom=True
         )  # Redundant for safety
 
-        axs[1].plot(x_data_scaled, np.unwrap(np.angle(y_data_scaled)), "o")
+        axs[1].plot(x_data_scaled, phase, "o")
         axs[1].set_xlabel(x_info.name_and_unit)
         axs[1].set_ylabel("Phase [rad]")
+
     else:  # 2D plot
         if plot is not None:
             fig, axs = plot
@@ -331,9 +469,13 @@ def plot_mag_phase(path=None, datadict=None, raw=False, transpose=False, plot=No
         # Process mag and phase
         mag, phase = np.abs(y_data), np.unwrap(np.angle(y_data))
         if not raw:
+            y_data_corrected = divide_out_linear_phase_background(
+                x_data_scaled, y_data_scaled, points_cut=0.1
+            )
+            mag, phase = np.abs(y_data_corrected), np.unwrap(np.angle(y_data_corrected))
             mag = soft_normalize(remove_offset(mag))
-            flat_phase = remove_linear_background(x_data, phase, points_cut=1)
-            phase = soft_normalize(flat_phase)
+            phase = soft_normalize(phase)
+
         # Load sweep parameter
         sweep0_info = sweep_info[0]
         sweep0_scaled = sweeps[0] * sweep0_info.scale
@@ -376,6 +518,132 @@ def plot_mag_phase(path=None, datadict=None, raw=False, transpose=False, plot=No
 
     fig.tight_layout()
     return fig, axs
+
+
+def plot_mag_phase_2D_plotly(
+    path=None, datadict=None, raw=False, transpose=False, fig=None
+):
+    """
+    Plot the magnitude and phase of complex measurement data from an db path or
+    in-memory dictionary.
+
+    This function generates either a 1D or 2D plot of the magnitude and phase of complex
+    data, depending on the presence of sweep parameters. It supports normalization and
+    background subtraction.
+
+    Parameters
+    ----------
+    path : str or None, optional
+        Path to the folder containing measurement data. Required if `datadict` is not
+        provided.
+    datadict : dict or None, optional
+        Pre-loaded data dictionary with schema, typically extracted using
+        `extract_h5_data`.
+        Required if `path` is not provided.
+    raw : bool, default False
+        If True, skip normalization and background subtraction for 2D plots. Useful for
+        viewing raw data.
+    transpose: bool, default False
+        Transposes the plot, swapping x and y axis.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        The matplotlib Figure object containing the plot.
+    axs : matplotlib.axes.Axes or ndarray of Axes
+        The Axes object(s) used for the subplot(s).
+
+    Raises
+    ------
+    Exception
+        If neither `path` nor `datadict` is provided.
+
+    Notes
+    -----
+    - Axes and units are automatically inferred from the schema in the dataset.
+    """
+
+    all_data, all_info, _ = get_data_and_info(path=path, datadict=datadict)
+    x_data, y_data, sweeps = all_data
+    x_info, y_info, sweep_info = all_info
+
+    # Rescale data
+    x_data_scaled = x_data * x_info.scale
+    y_data_scaled = y_data * y_info.scale
+
+    set_plot_style(plt)
+
+    if len(sweeps) > 0:  # 2D plot
+        if fig is None:
+            fig = make_subplots(
+                rows=1,
+                cols=2,
+                shared_xaxes=True,
+                shared_yaxes=True,
+                subplot_titles=["Mag", "Phase"],
+            )
+
+        # Process mag and phase
+        mag, phase = np.abs(y_data), np.unwrap(np.angle(y_data))
+        if not raw:
+            y_data_corrected = divide_out_linear_phase_background(
+                x_data_scaled, y_data_scaled, points_cut=0.1
+            )
+            mag, phase = np.abs(y_data_corrected), np.unwrap(np.angle(y_data_corrected))
+            mag = soft_normalize(remove_offset(mag))
+            phase = soft_normalize(phase)
+
+        # Load sweep parameter
+        sweep0_info = sweep_info[0]
+        sweep0_scaled = sweeps[0] * sweep0_info.scale
+
+        if transpose:
+            x_data_scaled = x_data_scaled[0, :]
+            x_data_scaled, sweep0_scaled = sweep0_scaled, x_data_scaled
+            mag, phase = mag.T, phase.T
+            x_info, sweep0_info = sweep0_info, x_info
+
+        # add image traces
+        fig.add_trace(
+            px.imshow(
+                mag,
+                y=sweep0_scaled,
+                x=x_data_scaled,
+                aspect="auto",
+                color_continuous_scale="PuBu",
+            ).data[0],
+            row=1,
+            col=1,
+        )
+
+        fig.add_trace(
+            px.imshow(
+                phase,
+                y=sweep0_scaled,
+                x=x_data_scaled,
+                aspect="auto",
+                color_continuous_scale="PuBu",
+            ).data[0],
+            row=1,
+            col=2,
+        )
+
+        fig.update_yaxes(matches="y")
+        fig.update_xaxes(matches="x")
+        fig.update_traces(colorscale="PuBu")  # , selector=dict(type="heatmap"))
+        fig.update_layout(
+            coloraxis=dict(
+                colorscale="PuBu",
+                cmin=0,
+                cmax=1,
+                colorbar=dict(title="Value"),
+            )
+        )
+
+        fig.update_xaxes(title_text=x_info.name_and_unit)
+        fig.update_yaxes(title_text=sweep0_info.name_and_unit)
+
+    return fig
 
 
 def add_power_axis(ax, power_offset=10, n_ticks=6):
