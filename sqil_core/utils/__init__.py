@@ -2,6 +2,7 @@ from ._analysis import (
     amplitude_to_power_dBm,
     compute_fft,
     compute_snr_peaked,
+    divide_out_linear_phase_background,
     estimate_linear_background,
     find_closest_index,
     find_first_minima_idx,
