@@ -370,6 +370,15 @@ class SignalCore_SC5511A(Instrument):
         self._dll.sc5511a_close_device(self._handle)
         return err
 
+    def do_set_ref_out_freq(self, freq):
+        if freq not in (10, 100):
+            raise ValueError(f"ref_out_freq must be 10 or 100 MHz, got {freq}")
+        op = self._read_operate_status()
+        return self._set_clock_reference(
+            ref_out_sel=0 if freq == 10 else 1,
+            lock=op.ext_ref_lock_enable,  # keep the current lock setting
+        )
+
     def do_set_standby(self, enable=False):
         self._handle = ctypes.c_void_p(
             self._dll.sc5511a_open_device(self._serial_number)
