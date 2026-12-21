@@ -15,7 +15,6 @@ from sqil_core.fit import transform_data
 from ._analysis import (
     amplitude_to_power_dBm,
     divide_out_linear_phase_background,
-    remove_linear_background,
     remove_offset,
     soft_normalize,
 )
@@ -571,7 +570,6 @@ def plot_mag_phase_2D_plotly(
     # Rescale data
     x_data_scaled = x_data * x_info.scale
     y_data_scaled = y_data * y_info.scale
-    y_unit = f" [{y_info.rescaled_unit}]" if y_info.unit else ""
 
     set_plot_style(plt)
 

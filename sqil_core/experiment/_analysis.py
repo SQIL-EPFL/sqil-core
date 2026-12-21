@@ -10,12 +10,7 @@ import h5py
 import mpld3
 import numpy as np
 
-from sqil_core.utils import (
-    extract_h5_data,
-    get_measurement_id,
-    is_multi_qubit_datadict,
-    read_qpu,
-)
+from sqil_core.utils import extract_h5_data, get_measurement_id, read_qpu
 
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
@@ -240,7 +235,7 @@ def multi_qubit_handler(single_qubit_handler):
             if qu_id is None:  # no qu_id is specified => process all qubits
                 db_schema = db_metadata.get("schema")
                 exp_params = db_metadata.get("exp_params", {})
-                for i, qid in enumerate(qu_ids):
+                for _, qid in enumerate(qu_ids):
                     fun_kwargs["qu_id"] = qid
 
                     fun_kwargs["datadict"] = {

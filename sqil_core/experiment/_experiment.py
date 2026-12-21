@@ -609,7 +609,9 @@ def parse_sweeps(sweeps, qu_ids, sweep_mode="diag"):
     if sweep_mode == "diag":
         for qu_id in qu_ids:
             values = [s[qu_id] for s in sweep_map.values()]
-            sweep_grid[qu_id] = list(zip(*values))
+            sweep_grid[qu_id] = list(
+                zip(*values, strict=False)
+            )  # TODO: review if it should stric=True
     elif sweep_mode == "grid":
         for qu_id in qu_ids:
             values = [s[qu_id] for s in sweep_map.values()]
